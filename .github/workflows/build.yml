@@ -23,6 +23,8 @@ jobs:
 
       - uses: cachix/install-nix-action@v31
         with:
+          # Authenticated GitHub fetches: anonymous tarball downloads get HTTP 429.
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
           extra_nix_config: |
             experimental-features = nix-command flakes
             max-jobs = auto
