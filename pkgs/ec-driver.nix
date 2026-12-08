@@ -1,15 +1,16 @@
 # ENE KB9058 embedded controller over I2C: battery, AC, temperatures, fan level.
 # Binds to `samsung,galaxy-book4-edge-ec` in the board DTS.
 #
-# Built like nixpkgs' own out-of-tree modules (kernelModuleMakeFlags + modules_install):
 # NixOS merges a per-module digest certificate (<module>.ko.cer, made by kmodigest)
-# into modules.cer, and a module installed without one breaks that step.
+# into modules.cer; a module installed without one breaks that step. nixpkgs'
+# kernelModuleMakeFlags would do this through modules_install, but with this
+# driver's bare Kbuild makefile they make gcc fail ("input file is the same as
+# output file"), so build plainly and run kmodigest the way cmd_sign would.
 {
   lib,
   stdenv,
   buildPackages,
   kernel,
-  kernelModuleMakeFlags,
   book4,
 }:
 let
@@ -23,29 +24,27 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
   hardeningDisable = [ "pic" ];
-
-  makeFlags = kernelModuleMakeFlags;
-  # INSTALL_MOD_STRIP=1 already strips before the digest is appended; a second strip
-  # in fixup would cut the signature back off.
+  # Stripped explicitly below, before the digest is appended.
   dontStrip = true;
 
   buildPhase = ''
     runHook preBuild
-    make "''${makeFlags[@]}" -C ${kdir} M=$PWD modules
+    make -C ${kdir} \
+      M=$PWD \
+      ARCH=${stdenv.hostPlatform.linuxArch} \
+      CROSS_COMPILE=${stdenv.cc.targetPrefix} \
+      modules
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
-    make "''${makeFlags[@]}" -C ${kdir} M=$PWD \
-      INSTALL_MOD_PATH=$out INSTALL_MOD_DIR=extra modules_install
-
     ko=$out/${modDir}/samsung-galaxybook-ec.ko
-    [ -e "$ko" ] || { echo "module not installed at $ko" >&2; ls -R $out >&2; exit 1; }
-    # modules_install runs kmodigest through cmd_sign; produce the digest by hand if
-    # this kernel config skipped that step.
-    [ -e "$ko.cer" ] || ${lib.getExe buildPackages.kmodigest} "$ko"
-    [ -e "$ko.cer" ] || { echo "no $ko.cer after kmodigest" >&2; ls -la $out/${modDir} >&2; exit 1; }
+    install -Dm644 samsung-galaxybook-ec.ko "$ko"
+    ${stdenv.cc.targetPrefix}strip --strip-debug "$ko"
+    ${lib.getExe buildPackages.kmodigest} "$ko"
+    [ -e "$ko.cer" ] || { echo "kmodigest left no $ko.cer" >&2; ls -la $out/${modDir} >&2; exit 1; }
+    chmod 444 "$ko"
     runHook postInstall
   '';
 }
