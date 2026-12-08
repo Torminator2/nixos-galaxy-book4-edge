@@ -2,7 +2,9 @@
   description = "NixOS on the Samsung Galaxy Book4 Edge 15.6 (NP750XQA, Snapdragon X Plus X1P42100)";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # nixos-unstable as of 2026-12-01, pinned so the kernel build stays cached between
+    # CI runs. Bump on purpose (it triggers a ~1.5 h kernel rebuild).
+    nixpkgs.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
 
     # Community port for exactly this board: DTS, kernel patches, kernel config,
     # EC driver, charging daemon, ALSA UCM profile, firmware.

@@ -21,14 +21,24 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - uses: cachix/install-nix-action@v31
+      # Single-user Nix owned by the runner user, so cache-nix-action can save/restore /nix.
+      - uses: nixbuild/nix-quick-install-action@v30
         with:
-          # Authenticated GitHub fetches: anonymous tarball downloads get HTTP 429.
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-          extra_nix_config: |
+          nix_conf: |
             experimental-features = nix-command flakes
             max-jobs = auto
             cores = 0
+            # Authenticated GitHub fetches: anonymous tarball downloads get HTTP 429.
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+      # Restore the newest store from an earlier run (the kernel is the expensive part).
+      - name: Restore Nix store
+        id: nix-cache
+        uses: nix-community/cache-nix-action/restore@v7
+        continue-on-error: true
+        with:
+          primary-key: nix-${{ runner.arch }}-${{ github.run_id }}
+          restore-prefixes-first-match: nix-${{ runner.arch }}-
 
       # Stage the lock so the image's copy of the flake (/etc/book4-flake) includes it.
       - name: Lock inputs
@@ -57,3 +67,12 @@ jobs:
           name: nixos-book4-edge-usb
           path: out/
           compression-level: 0
+
+      # Saved even when a later step failed, so the next run skips the kernel build.
+      - name: Save Nix store
+        if: always()
+        uses: nix-community/cache-nix-action/save@v7
+        continue-on-error: true
+        with:
+          primary-key: ${{ steps.nix-cache.outputs.primary-key }}
+          gc-max-store-size-linux: 7G
