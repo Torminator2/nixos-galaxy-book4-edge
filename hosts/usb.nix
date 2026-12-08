@@ -81,6 +81,7 @@ in
   '';
 
   image.repart = {
+    enable = true;
     name = "nixos-book4-edge-usb";
     compression.enable = true;
     partitions = {
