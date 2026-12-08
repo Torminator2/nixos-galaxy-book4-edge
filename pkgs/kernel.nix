@@ -97,6 +97,11 @@ let
     configfile = kernelConfig;
     # Reads the generated .config at evaluation time so NixOS can check required options.
     allowImportFromDerivation = true;
+    # NixOS modules key off these instead of reading the config. The port's config has
+    # CONFIG_EFI_STUB=y; systemd-boot refuses kernels without this flag.
+    features = {
+      efiBootStub = true;
+    };
     extraMeta.platforms = [ "aarch64-linux" ];
   };
 in
