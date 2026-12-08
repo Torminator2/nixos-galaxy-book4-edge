@@ -1,0 +1,55 @@
+# Builds the USB image natively on GitHub's free arm64 runners (public repos).
+# The Samsung firmware is NOT needed in the repo: the default config fetches the
+# community-verified set. Keep firmware/ out of git (see .gitignore).
+name: build-usb-image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache /usr/local/share/boost || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            max-jobs = auto
+            cores = 0
+
+      # Stage the lock so the image's copy of the flake (/etc/book4-flake) includes it.
+      - name: Lock inputs
+        run: |
+          nix flake lock
+          git add flake.lock
+
+      - name: Evaluate
+        run: |
+          nix eval .#nixosConfigurations.usb.config.system.build.toplevel.drvPath
+          nix eval .#nixosConfigurations.book4.config.system.build.toplevel.drvPath
+
+      - name: Build kernel
+        run: nix build .#kernel -L
+
+      - name: Build USB image
+        run: |
+          nix build .#usb-image -L
+          mkdir out && cp -L result/*.raw* out/ && cp flake.lock out/
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nixos-book4-edge-usb
+          path: out/
+          compression-level: 0

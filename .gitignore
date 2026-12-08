@@ -1,0 +1,6 @@
+# Samsung-signed firmware extracted from this laptop's Windows install.
+# No redistribution licence: never push it to a public repository.
+firmware/
+firmware-fallback/
+result
+result-*
