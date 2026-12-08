@@ -19,6 +19,11 @@ jobs:
                       /opt/hostedtoolcache /usr/local/share/boost || true
           df -h /
 
+      # The repart image builder runs `unshare --map-root-user`; Ubuntu 24.04's AppArmor
+      # blocks unprivileged user namespaces by default ("write failed /proc/self/uid_map").
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - uses: actions/checkout@v4
 
       # Single-user Nix owned by the runner user, so cache-nix-action can save/restore /nix.
