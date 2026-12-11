@@ -64,12 +64,33 @@
       nixosConfigurations.book4 = mkSystem [ ./hosts/book4/configuration.nix ];
 
       packages.${system} = {
+        # GPT image as systemd-repart builds it. The Book4 Edge firmware does NOT list
+        # GPT-partitioned removable drives in its boot menu; use usb-image-mbr.
         usb-image = self.nixosConfigurations.usb.config.system.build.image;
+
+        # Same image with an MBR partition table (EFI 0xEF + Linux 0x83), the layout the
+        # firmware accepts (like the Ubuntu ISOs). NixOS mounts by label, so it boots as is.
+        usb-image-mbr =
+          pkgs.runCommand "nixos-book4-edge-usb-mbr"
+            {
+              nativeBuildInputs = [
+                pkgs.zstd
+                pkgs.python3
+              ];
+            }
+            ''
+              mkdir -p $out
+              zstd -d ${self.packages.${system}.usb-image}/*.raw.zst -o gpt.raw
+              python3 ${./tools/gpt2mbr.py} gpt.raw mbr.raw
+              rm gpt.raw
+              python3 ${./tools/disklayout.py} mbr.raw
+              zstd -T0 --rm mbr.raw -o $out/nixos-book4-edge-usb-mbr.raw.zst
+            '';
         kernel = pkgs.book4-edge.kernel;
         kernel-config = pkgs.book4-edge.kernelConfig;
         firmware = pkgs.book4-edge.firmware;
         ath12k-board = pkgs.book4-edge.ath12kBoard;
-        default = self.packages.${system}.usb-image;
+        default = self.packages.${system}.usb-image-mbr;
       };
     };
 }

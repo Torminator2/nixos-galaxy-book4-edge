@@ -67,13 +67,20 @@ local rebuilds use the same nixpkgs.
 ```sh
 sh <(curl -L https://nixos.org/nix/install) --no-daemon
 echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
-nix build .#usb-image -L      # result/nixos-book4-edge-usb.raw.zst
+nix build .#usb-image-mbr -L  # result/nixos-book4-edge-usb-mbr.raw.zst
 ```
 
 ## Step 2: write it to a USB drive (8 GB or more; a USB SSD is nicer)
 
-Decompress the `.raw.zst` with 7-Zip (zstd build), or in WSL with `zstd -d`. Then write the
-`.raw` file with Rufus in DD mode, or with balenaEtcher. This erases the USB drive.
+The artifact is `nixos-book4-edge-usb-mbr.raw.zst`. Decompress it with 7-Zip (zstd build),
+or in WSL with `zstd -d`. Then write the `.raw` file with Rufus in DD mode, or with
+balenaEtcher. This erases the USB drive.
+
+**The image must use an MBR partition table.** This laptop's firmware does not list
+GPT-partitioned removable drives in the F10 menu at all. The Ubuntu ISOs boot because
+they are MBR. `nix build .#usb-image-mbr` converts the repart image with
+[tools/gpt2mbr.py](tools/gpt2mbr.py). Confirmed booting from a microSD card in a USB-A
+card reader.
 
 ## Step 3: firmware settings and first boot
 

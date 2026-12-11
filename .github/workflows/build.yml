@@ -56,14 +56,14 @@ jobs:
           nix eval .#nixosConfigurations.usb.config.system.build.toplevel.drvPath
           nix eval .#nixosConfigurations.book4.config.system.build.toplevel.drvPath
           # Catch image-module mistakes before the ~1.5 h kernel build, not after.
-          nix eval .#usb-image.drvPath
+          nix eval .#usb-image-mbr.drvPath
 
       - name: Build kernel
         run: nix build .#kernel -L
 
       - name: Build USB image
         run: |
-          nix build .#usb-image -L
+          nix build .#usb-image-mbr -L
           mkdir out && cp -L result/*.raw* out/ && cp flake.lock out/
           ls -lh out
 
